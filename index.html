@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 求职匹配评估器 | Job Fit Evaluator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f0f1a;
+      --card: #1a1a2e;
+      --card-hover: #252545;
+      --text: #e8e8f0;
+      --text-secondary: #a0a0b8;
+      --border: #2a2a4a;
+      --primary: #6366f1;
+      --primary-light: #818cf8;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --info: #3b82f6;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+    .container { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+    header { text-align: center; margin-bottom: 40px; }
+    header h1 { font-size: 2.2rem; font-weight: 700; margin-bottom: 8px; background: linear-gradient(135deg, var(--primary-light), var(--primary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    header p { color: var(--text-secondary); font-size: 1rem; }
+    .badge { display: inline-block; background: var(--card); border: 1px solid var(--border); padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; color: var(--primary-light); margin-top: 12px; }
+    .input-section { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 20px; transition: border-color 0.2s; }
+    .input-section:hover { border-color: var(--primary); }
+    .input-section label { display: block; font-weight: 600; margin-bottom: 10px; font-size: 0.95rem; }
+    .input-section label span { color: var(--text-secondary); font-weight: 400; font-size: 0.85rem; }
+    textarea {
+      width: 100%; min-height: 180px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px; color: var(--text); font-size: 0.9rem; resize: vertical;
+      font-family: inherit; line-height: 1.7;
+    }
+    textarea:focus { outline: none; border-color: var(--primary); }
+    textarea::placeholder { color: #555570; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 768px) { .row { grid-template-columns: 1fr; } }
+
+    .settings-toggle {
+      text-align: center; margin: 16px 0; cursor: pointer; color: var(--text-secondary);
+      font-size: 0.85rem; user-select: none;
+    }
+    .settings-toggle:hover { color: var(--primary-light); }
+    .settings-panel {
+      display: none; background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 20px;
+    }
+    .settings-panel.open { display: block; }
+    .settings-panel input, .settings-panel select {
+      width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); margin-bottom: 12px; font-size: 0.9rem;
+    }
+    .settings-panel label { font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 4px; }
+
+    .btn {
+      display: block; width: 100%; padding: 16px; background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      border: none; border-radius: 12px; color: white; font-size: 1rem; font-weight: 600; cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(99,102,241,0.3); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .btn-secondary {
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      width: auto; padding: 10px 20px; font-size: 0.85rem; display: inline-block; margin-top: 16px;
+    }
+    .btn-secondary:hover { background: var(--card-hover); }
+
+    .loading { text-align: center; padding: 40px; display: none; }
+    .loading.active { display: block; }
+    .spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 16px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading p { color: var(--text-secondary); font-size: 0.9rem; }
+
+    .results { display: none; margin-top: 32px; }
+    .results.active { display: block; }
+
+    .score-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 32px; text-align: center; margin-bottom: 24px;
+    }
+    .score-ring {
+      width: 140px; height: 140px; margin: 0 auto 16px; position: relative;
+    }
+    .score-ring svg { transform: rotate(-90deg); }
+    .score-ring-bg { fill: none; stroke: var(--border); stroke-width: 8; }
+    .score-ring-fill { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+    .score-value {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      font-size: 2.4rem; font-weight: 700;
+    }
+    .score-label { color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px; }
+    .score-verdict { font-size: 1.2rem; font-weight: 600; margin-top: 12px; }
+
+    .result-section {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 24px; margin-bottom: 16px;
+    }
+    .result-section h3 {
+      font-size: 1rem; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+    }
+    .result-section h3 .icon { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; }
+    .icon-green { background: rgba(34,197,94,0.15); color: var(--success); }
+    .icon-yellow { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .icon-blue { background: rgba(59,130,246,0.15); color: var(--info); }
+    .icon-red { background: rgba(239,68,68,0.15); color: var(--danger); }
+
+    .tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .tag {
+      background: var(--bg); border: 1px solid var(--border); padding: 6px 12px;
+      border-radius: 8px; font-size: 0.85rem; color: var(--text-secondary);
+    }
+    .tag.highlight { border-color: var(--primary); color: var(--primary-light); }
+
+    .star-item {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 16px; margin-bottom: 10px;
+    }
+    .star-item .q { font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+    .star-item .a { color: var(--text-secondary); font-size: 0.85rem; }
+
+    .error { background: rgba(239,68,68,0.1); border: 1px solid var(--danger); border-radius: 10px; padding: 16px; color: var(--danger); text-align: center; margin-top: 16px; display: none; }
+    .error.active { display: block; }
+
+    .footer { text-align: center; color: #444460; font-size: 0.8rem; margin-top: 40px; padding-bottom: 20px; }
+    .footer a { color: var(--primary-light); text-decoration: none; }
+
+    /* Score colors */
+    .score-high { color: var(--success); }
+    .score-mid { color: var(--warning); }
+    .score-low { color: var(--danger); }
+    .ring-high { stroke: var(--success); }
+    .ring-mid { stroke: var(--warning); }
+    .ring-low { stroke: var(--danger); }
+
+    /* Markdown-like content */
+    .markdown-content { font-size: 0.9rem; line-height: 1.8; }
+    .markdown-content p { margin-bottom: 10px; }
+    .markdown-content ul { margin-left: 18px; margin-bottom: 10px; }
+    .markdown-content li { margin-bottom: 6px; }
+    .markdown-content strong { color: var(--primary-light); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎯 AI 求职匹配评估器</h1>
+      <p>受 Career-Ops 启发 — 用 AI 评估你的简历与目标职位的匹配度</p>
+      <div class="badge">💡 灵感来源: github.com/santifer/career-ops (52K⭐)</div>
+    </header>
+
+    <div class="row">
+      <div class="input-section">
+        <label>📄 你的简历 <span>（粘贴简历文本，支持 Markdown）</span></label>
+        <textarea id="resume" placeholder="例如：
+张三 | 前端工程师 | 5年经验
+
+技能：React, Vue, TypeScript, Node.js...
+工作经历：
+- XXX公司（2022-至今）：负责核心产品前端架构...
+- YYY公司（2020-2022）：独立负责小程序开发...
+
+项目经验：
+- 电商平台重构，性能提升 40%...
+
+教育背景：
+- XX大学 计算机科学 本科"></textarea>
+      </div>
+      <div class="input-section">
+        <label>📝 职位描述 <span>（粘贴 JD 全文）</span></label>
+        <textarea id="jd" placeholder="例如：
+【高级前端工程师】
+
+岗位职责：
+1. 负责公司核心产品的前端开发与架构设计
+2. 优化前端性能，提升用户体验
+3. 参与技术选型与代码评审
+
+任职要求：
+1. 5年以上前端开发经验
+2. 精通 React / Vue 框架
+3. 熟悉 TypeScript，有大型项目经验
+4. 了解前端工程化、CI/CD 流程
+5. 有团队管理经验优先"></textarea>
+      </div>
+    </div>
+
+    <div class="settings-toggle" onclick="toggleSettings()">⚙️ 高级设置（API Key / 模型选择）</div>
+    <div class="settings-panel" id="settingsPanel">
+      <label>API Key</label>
+      <input type="password" id="apiKey" placeholder="sk-...">
+      <label>Base URL</label>
+      <input type="text" id="baseUrl" value="https://api.aisa.one/v1/chat/completions">
+      <label>模型</label>
+      <select id="model">
+        <option value="gpt-4.1-mini">gpt-4.1-mini（快且便宜）</option>
+        <option value="gpt-4.1">gpt-4.1（更精准）</option>
+        <option value="claude-sonnet-4-6">claude-sonnet-4-6</option>
+        <option value="qwen3-max">qwen3-max</option>
+      </select>
+      <label>提示词补充（可选）</label>
+      <input type="text" id="promptExtra" placeholder="例如：重点关注管理经验和领导力">
+    </div>
+
+    <button class="btn" id="evaluateBtn" onclick="evaluateFit()">🚀 开始评估匹配度</button>
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>AI 正在深度分析简历与职位匹配度...</p>
+      <p style="font-size:0.8rem;margin-top:8px;">预计 10-20 秒</p>
+    </div>
+
+    <div class="error" id="error"></div>
+
+    <div class="results" id="results">
+      <div class="score-card">
+        <div class="score-ring">
+          <svg width="140" height="140">
+            <circle class="score-ring-bg" cx="70" cy="70" r="60"></circle>
+            <circle class="score-ring-fill" id="scoreRing" cx="70" cy="70" r="60" stroke-dasharray="377" stroke-dashoffset="377"></circle>
+          </svg>
+          <div class="score-value" id="scoreValue">--</div>
+        </div>
+        <div class="score-label">匹配度评分 / 10</div>
+        <div class="score-verdict" id="scoreVerdict"></div>
+      </div>
+
+      <div class="result-section">
+        <h3><span class="icon icon-green">✓</span> 核心优势</h3>
+        <div id="strengths" class="markdown-content"></div>
+      </div>
+
+      <div class="result-section">
+        <h3><span class="icon icon-yellow">!</span> 差距与风险</h3>
+        <div id="gaps" class="markdown-content"></div>
+      </div>
+
+      <div class="result-section">
+        <h3><span class="icon icon-blue">✎</span> 简历优化建议</h3>
+        <div id="suggestions" class="markdown-content"></div>
+      </div>
+
+      <div class="result-section">
+        <h3><span class="icon icon-red">★</span> 面试准备（STAR 格式）</h3>
+        <div id="interview"></div>
+      </div>
+
+      <div style="text-align:center;">
+        <button class="btn btn-secondary" onclick="copyReport()">📋 复制完整报告</button>
+        <button class="btn btn-secondary" onclick="downloadReport()">💾 下载 Markdown</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    灵感来源 <a href="https://github.com/santifer/career-ops" target="_blank">Career-Ops</a> · 纯前端评估，数据不存储 · 由 🦐 小蓝虾复刻
+  </div>
+
+  <script>
+    function toggleSettings() {
+      document.getElementById('settingsPanel').classList.toggle('open');
+    }
+
+    const SYSTEM_PROMPT = `你是一位资深 HR 和职业规划专家，拥有 15 年招聘与人才评估经验。请对用户的简历与目标职位进行深度匹配分析。
+
+请严格按照以下 JSON 格式输出（不要输出任何其他文字）：
+
+{
+  "score": 7.5,
+  "verdict": "匹配度良好，建议投递",
+  "strengths": "Markdown 格式的优势分析...",
+  "gaps": "Markdown 格式的差距与风险...",
+  "suggestions": "Markdown 格式的简历优化建议...",
+  "interview": [
+    {"question": "可能的面试问题1", "answer": "STAR 格式的建议回答要点1"},
+    {"question": "可能的面试问题2", "answer": "STAR 格式的建议回答要点2"},
+    {"question": "可能的面试问题3", "answer": "STAR 格式的建议回答要点3"}
+  ]
+}
+
+评分标准（1-10分）：
+- 9-10: 非常匹配，核心竞争力完全覆盖
+- 7-8.5: 匹配度良好，有少量可弥补的差距
+- 5-6.5: 基本匹配，有明显缺口需要补强
+- 3-4.5: 匹配度较低，需要大量准备
+- 1-2.5: 严重不匹配，建议慎重考虑
+
+verdict 要简短有力，用中文。strengths/gaps/suggestions 用 Markdown 格式，包含具体细节。interview 提供 3 个最可能问到的问题和 STAR 格式回答框架。`;
+
+    async function evaluateFit() {
+      const resume = document.getElementById('resume').value.trim();
+      const jd = document.getElementById('jd').value.trim();
+      const apiKey = document.getElementById('apiKey').value.trim();
+      const baseUrl = document.getElementById('baseUrl').value.trim();
+      const model = document.getElementById('model').value;
+      const extra = document.getElementById('promptExtra').value.trim();
+
+      if (!resume || !jd) {
+        showError('请填写简历和职位描述');
+        return;
+      }
+      if (!apiKey) {
+        showError('请在高级设置中填写 API Key');
+        document.getElementById('settingsPanel').classList.add('open');
+        return;
+      }
+
+      hideError();
+      document.getElementById('results').classList.remove('active');
+      document.getElementById('loading').classList.add('active');
+      document.getElementById('evaluateBtn').disabled = true;
+
+      const userPrompt = `【简历】\n${resume}\n\n【职位描述】\n${jd}${extra ? '\n\n【额外要求】\n' + extra : ''}`;
+
+      try {
+        const response = await fetch(baseUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + apiKey
+          },
+          body: JSON.stringify({
+            model: model,
+            messages: [
+              { role: 'system', content: SYSTEM_PROMPT },
+              { role: 'user', content: userPrompt }
+            ],
+            temperature: 0.5,
+            max_tokens: 3000
+          })
+        });
+
+        if (!response.ok) {
+          const err = await response.text();
+          throw new Error(`API 错误 (${response.status}): ${err}`);
+        }
+
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content || '';
+
+        // Extract JSON from possible markdown code block
+        let jsonStr = content;
+        const codeMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+        if (codeMatch) jsonStr = codeMatch[1];
+        // Also try to find raw JSON
+        const rawMatch = content.match(/\{[\s\S]*\}/);
+        if (rawMatch && !jsonStr.trim().startsWith('{')) jsonStr = rawMatch[0];
+
+        const result = JSON.parse(jsonStr);
+        renderResults(result);
+      } catch (e) {
+        showError('评估失败: ' + e.message);
+      } finally {
+        document.getElementById('loading').classList.remove('active');
+        document.getElementById('evaluateBtn').disabled = false;
+      }
+    }
+
+    function renderResults(r) {
+      const score = Math.min(10, Math.max(0, parseFloat(r.score) || 0));
+      const pct = (score / 10) * 377;
+      const ring = document.getElementById('scoreRing');
+      ring.style.strokeDashoffset = 377;
+      setTimeout(() => { ring.style.strokeDashoffset = 377 - pct; }, 100);
+
+      const scoreVal = document.getElementById('scoreValue');
+      scoreVal.textContent = score.toFixed(1);
+      scoreVal.className = 'score-value ' + (score >= 7 ? 'score-high' : score >= 5 ? 'score-mid' : 'score-low');
+      ring.setAttribute('class', 'score-ring-fill ' + (score >= 7 ? 'ring-high' : score >= 5 ? 'ring-mid' : 'ring-low'));
+
+      document.getElementById('scoreVerdict').textContent = r.verdict || '';
+      document.getElementById('strengths').innerHTML = mdToHtml(r.strengths || '');
+      document.getElementById('gaps').innerHTML = mdToHtml(r.gaps || '');
+      document.getElementById('suggestions').innerHTML = mdToHtml(r.suggestions || '');
+
+      const iv = document.getElementById('interview');
+      iv.innerHTML = '';
+      (r.interview || []).forEach((item, i) => {
+        iv.innerHTML += `<div class="star-item"><div class="q">Q${i+1}: ${escapeHtml(item.question)}</div><div class="a">${escapeHtml(item.answer)}</div></div>`;
+      });
+
+      document.getElementById('results').classList.add('active');
+      window.__reportData = r;
+      window.scrollTo({ top: document.getElementById('results').offsetTop - 20, behavior: 'smooth' });
+    }
+
+    function mdToHtml(md) {
+      if (!md) return '';
+      return md
+        .replace(/^### (.*$)/gim, '<h4 style="color:var(--primary-light);margin:12px 0 8px;">$1</h4>')
+        .replace(/^## (.*$)/gim, '<h3 style="color:var(--primary-light);margin:14px 0 10px;">$1</h3>')
+        .replace(/^# (.*$)/gim, '<h2 style="color:var(--primary-light);margin:16px 0 12px;">$1</h2>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/^- (.*$)/gim, '<li>$1</li>')
+        .replace(/(<li>.*<\/li>\n?)+/g, '<ul style="margin-left:18px;margin-bottom:10px;">$&</ul>')
+        .replace(/\n/g, '<br>');
+    }
+
+    function escapeHtml(t) {
+      const d = document.createElement('div');
+      d.textContent = t;
+      return d.innerHTML;
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('error');
+      el.textContent = msg;
+      el.classList.add('active');
+    }
+    function hideError() {
+      document.getElementById('error').classList.remove('active');
+    }
+
+    function copyReport() {
+      const r = window.__reportData;
+      if (!r) return;
+      const text = generateReportMd(r);
+      navigator.clipboard.writeText(text).then(() => alert('报告已复制到剪贴板'));
+    }
+
+    function downloadReport() {
+      const r = window.__reportData;
+      if (!r) return;
+      const blob = new Blob([generateReportMd(r)], { type: 'text/markdown' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '求职匹配评估报告.md';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function generateReportMd(r) {
+      return `# AI 求职匹配评估报告
+
+> 评估时间：${new Date().toLocaleString('zh-CN')}
+
+---
+
+## 匹配度评分：${r.score}/10
+
+**评估结论：** ${r.verdict}
+
+---
+
+## 核心优势
+
+${r.strengths}
+
+---
+
+## 差距与风险
+
+${r.gaps}
+
+---
+
+## 简历优化建议
+
+${r.suggestions}
+
+---
+
+## 面试准备（STAR 格式）
+
+${(r.interview || []).map((item, i) => `### Q${i+1}: ${item.question}\n\n${item.answer}`).join('\n\n---\n\n')}
+
+---
+
+*由 AI 求职匹配评估器生成 | 灵感来源：github.com/santifer/career-ops*
+`;
+    }
+  </script>
+</body>
+</html>
